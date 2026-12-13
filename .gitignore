@@ -7,3 +7,6 @@ __pycache__/
 .env
 node_modules/
 dist/
+PRD.md
+TRD.md
+AGENTS.md
