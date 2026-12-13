@@ -43,10 +43,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="VeriC-.check API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
+    allow_origins=list(dict.fromkeys([*CORS_ORIGINS, "http://localhost:5173", "http://127.0.0.1:5173"])),
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-Role"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
