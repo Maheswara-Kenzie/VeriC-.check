@@ -12,3 +12,7 @@ export function submitInspectionStep(id: number, input: { step_number: number; i
 export function loadInspection(id: number) {
   return api<Inspection>(`/api/inspections/${id}`)
 }
+
+export function restartRework(id: number) {
+  return api<Inspection>(`/api/inspections/${id}/rework`, 'staff', { method: 'POST' })
+}

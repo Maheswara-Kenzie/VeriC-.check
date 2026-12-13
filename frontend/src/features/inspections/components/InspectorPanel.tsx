@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError } from '../../../lib/api'
-import { loadInspection, startInspection, submitInspectionStep } from '../api'
+import { loadInspection, restartRework, startInspection, submitInspectionStep } from '../api'
 import type { Inspection, SopStep } from '../types'
 import StartForm from './StartForm'
 import StepForm from './StepForm'
@@ -10,6 +10,7 @@ export default function InspectorPanel() {
   const [steps, setSteps] = useState<SopStep[]>([])
   const [inspection, setInspection] = useState<Inspection | null>(null)
   const [error, setError] = useState('')
+  const [reworkBusy, setReworkBusy] = useState(false)
   useEffect(() => { api<{ sku_code: string; sop_steps: SopStep[] }[]>('/api/products').then(items => setSteps(items.find(item => item.sku_code === 'ELC-PSU-12V')?.sop_steps ?? [])).catch(reason => setError(reason.message)) }, [])
   const activeStep = useMemo(() => inspection && steps[inspection.current_step - 1], [inspection, steps])
   async function start(input: { sku_code: string; batch_number: string; serial_number: string; total_batch_units: number }) {
@@ -26,6 +27,14 @@ export default function InspectorPanel() {
     try { setInspection(await submitInspectionStep(inspection.id, { step_number: inspection.current_step, input_value: value, inspector_notes: notes })) }
     catch (reason) { setError((reason as Error).message); setInspection(await loadInspection(inspection.id).catch(() => inspection)) }
   }
+  async function beginRework() {
+    if (!inspection) return
+    setError('')
+    setReworkBusy(true)
+    try { setInspection(await restartRework(inspection.id)) }
+    catch (reason) { setError((reason as Error).message) }
+    finally { setReworkBusy(false) }
+  }
   return <div className="space-y-5">
     {!inspection && <StartForm onStart={start} />}
     {inspection && <>
@@ -35,7 +44,8 @@ export default function InspectorPanel() {
       </section>
       {inspection.label_unlocked && <section className="label-card" aria-label="Label QC PASSED"><span>VERIFIKASI SELESAI</span><strong>QC PASSED</strong><small>{inspection.serial_number} · {inspection.sku_code}</small></section>}
       {inspection.status === 'PENDING_APPROVAL' && <div className="notice notice-amber">Sesi menunggu keputusan Supervisor. Langkah berikutnya terkunci sampai persetujuan diberikan.</div>}
-      {(inspection.status === 'REWORK' || inspection.status === 'REJECTED') && <div className="notice notice-red">Sesi berstatus {inspection.status}. Label QC belum dapat dibuka; WMS tetap QUARANTINE.</div>}
+      {inspection.status === 'REWORK' && <div className="panel space-y-4"><div className="notice notice-amber">Supervisor meminta pengerjaan ulang. Periksa ulang semua langkah SOP dari awal; riwayat sebelumnya tetap tersimpan.</div><button className="button-primary w-full" disabled={reworkBusy} onClick={() => void beginRework()}>{reworkBusy ? 'Membuka sesi rework…' : 'Mulai pengerjaan ulang'}</button></div>}
+      {inspection.status === 'REJECTED' && <div className="notice notice-red">Sesi berstatus REJECTED. Label QC tetap terkunci; WMS tetap QUARANTINE.</div>}
       {activeStep && inspection.status === 'IN_PROGRESS' && <StepForm key={`${inspection.id}-${activeStep.step_number}`} step={activeStep} onSubmit={send} />}
       {!activeStep && inspection.status === 'IN_PROGRESS' && <div className="notice notice-green">Semua langkah SOP selesai. Memproses status label.</div>}
       <ReasoningTrace inspection={inspection} />

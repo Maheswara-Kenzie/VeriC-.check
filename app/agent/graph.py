@@ -95,7 +95,7 @@ async def evaluate_step(state: AgentState) -> dict[str, Any]:
         log.verdict = verdict
         log.ai_reasoning = reason
         db.add(log)
-        if verdict == "BORDERLINE":
+        if verdict in {"BORDERLINE", "FAIL"}:
             inspection = db.get(InspectionSession, state["session_id"])
             if inspection is None:
                 raise ValueError("Sesi inspeksi tidak ditemukan.")
@@ -153,8 +153,8 @@ async def execute_pass_actions(state: AgentState) -> dict[str, Any]:
                 InspectionStepLog.step_number == state["current_step"],
             ).order_by(InspectionStepLog.id.desc())).first()
             if approval_log:
-                _log_action(db, inspection.id, "approve_borderline_step", {"step_number": state["current_step"]}, "COMPLETED")
-                actions.append("approve_borderline_step")
+                _log_action(db, inspection.id, "approve_inspection_step", {"step_number": state["current_step"], "original_verdict": state["step_verdict"]}, "COMPLETED")
+                actions.append("approve_inspection_step")
         all_steps_passed = state["current_step"] >= len(state["sop_steps"])
         if all_steps_passed:
             inspection.status = "PASSED"
@@ -171,6 +171,24 @@ async def execute_pass_actions(state: AgentState) -> dict[str, Any]:
         db.add(inspection)
         db.commit()
     return {"actions_triggered": actions, "current_step": state["current_step"] if all_steps_passed else state["current_step"] + 1}
+
+
+def reopen_rework(db: Session, inspection: InspectionSession) -> None:
+    """Restart QC from SOP step one while retaining prior logs and decisions."""
+    if inspection.status != "REWORK":
+        raise ValueError("Sesi tidak berstatus REWORK.")
+    inspection.status = "IN_PROGRESS"
+    inspection.current_step = 1
+    inspection.label_unlocked = False
+    inspection.label_payload = None
+    inspection.wms_status = "QUARANTINE"
+    inspection.updated_at = datetime.now(timezone.utc)
+    db.add(inspection)
+    _log_action(db, inspection.id, "start_rework_inspection", {
+        "serial_number": inspection.serial_number,
+        "restart_step": 1,
+    }, "COMPLETED")
+    db.commit()
 
 
 async def _send_batch_alert(batch: Batch, session_id: int, db: Session) -> None:
@@ -228,10 +246,8 @@ async def finalize_failure(state: AgentState) -> dict[str, Any]:
 
 
 def _route_verdict(state: AgentState) -> str:
-    if state["step_verdict"] == "BORDERLINE":
+    if state["step_verdict"] in {"BORDERLINE", "FAIL"}:
         return "human_approval_gate"
-    if state["step_verdict"] == "FAIL":
-        return "finalize_failure"
     return "execute_pass_actions"
 
 

@@ -16,12 +16,12 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 from sqlalchemy.exc import IntegrityError
 
-from app.agent.graph import build_graph, resume_inspection, run_inspection, _send_batch_alert
+from app.agent.graph import build_graph, reopen_rework, resume_inspection, run_inspection, _send_batch_alert
 from app.config import CHECKPOINT_DATABASE_PATH, CORS_ORIGINS, DATABASE_PATH
 from app.database import engine, get_session, initialize_database
 from app.models import AgentActionLog, Batch, HumanApproval, InspectionSession, InspectionStepLog, ProductSOP
 from app.schemas import InspectionStart, ProductRead, StepSubmission, SupervisorDecision
-from app.seed import seed_data
+from app.seed import requeue_unreviewed_failures, seed_data
 
 logger = logging.getLogger("veric_check")
 
@@ -31,12 +31,15 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     CHECKPOINT_DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     initialize_database()
     seed_data()
+    legacy_failures = requeue_unreviewed_failures()
     async with AsyncSqliteSaver.from_conn_string(str(CHECKPOINT_DATABASE_PATH)) as checkpointer:
         await checkpointer.conn.execute("PRAGMA journal_mode=WAL")
         await checkpointer.conn.execute("PRAGMA busy_timeout=30000")
         await checkpointer.setup()
         application.state.graph = build_graph(checkpointer)
         application.state.webhook_events = []
+        for state in legacy_failures:
+            await run_inspection(application.state.graph, state)
         yield
 
 
@@ -168,6 +171,18 @@ def get_inspection(session_id: int, db: DbSession) -> dict[str, Any]:
     inspection = db.get(InspectionSession, session_id)
     if inspection is None:
         raise HTTPException(status_code=404, detail="Sesi inspeksi tidak ditemukan.")
+    return _session_detail(db, inspection)
+
+
+@app.post("/api/inspections/{session_id}/rework")
+def restart_rework(session_id: int, db: DbSession, _role: StaffRole) -> dict[str, Any]:
+    inspection = db.get(InspectionSession, session_id)
+    if inspection is None:
+        raise HTTPException(status_code=404, detail="Sesi inspeksi tidak ditemukan.")
+    if inspection.status != "REWORK":
+        raise HTTPException(status_code=409, detail="Sesi belum berstatus REWORK.")
+    reopen_rework(db, inspection)
+    db.refresh(inspection)
     return _session_detail(db, inspection)
 
 

@@ -81,16 +81,37 @@ def test_sequential_pass_and_native_hitl_resume(monkeypatch: pytest.MonkeyPatch)
             assert decided.json()["status"] == expected_status
             assert decided.json()["wms_status"] == "QUARANTINE"
             assert decided.json()["label_unlocked"] is False
+            if decision == "SEND_TO_REWORK":
+                duplicate = client.post("/api/inspections/start", json={"batch_number": f"DECISION-{case_suffix}", "serial_number": f"DECISION-SN-{case_suffix}", "total_batch_units": 100}, headers={"X-Role": "staff"})
+                assert duplicate.status_code == 409
+                assert duplicate.json()["detail"]["existing_session"]["id"] == case["id"]
+                reopened = client.post(f"/api/inspections/{case['id']}/rework", headers={"X-Role": "staff"})
+                assert reopened.status_code == 200, reopened.text
+                assert reopened.json()["status"] == "IN_PROGRESS"
+                assert reopened.json()["current_step"] == 1
+                for number, value in [(1, 12.0), (2, 50), (3, True), (4, "layak")]:
+                    reopened = client.post(f"/api/inspections/{case['id']}/step", json={"step_number": number, "input_value": value}, headers={"X-Role": "staff"})
+                    assert reopened.status_code == 200, reopened.text
+                assert reopened.json()["status"] == "PASSED"
+                assert reopened.json()["label_unlocked"] is True
+                assert any(action["tool_name"] == "start_rework_inspection" for action in reopened.json()["actions"])
 
         rejected = client.post("/api/inspections/start", json={"batch_number": f"DEFECT-{suffix}", "serial_number": f"DEFECT-SN-{suffix}", "total_batch_units": 10}, headers={"X-Role": "staff"})
         rejected_id = rejected.json()["id"]
         failed = client.post(f"/api/inspections/{rejected_id}/step", json={"step_number": 1, "input_value": 5.0}, headers={"X-Role": "staff"})
         assert failed.status_code == 200, failed.text
-        assert failed.json()["status"] == "REWORK"
+        assert failed.json()["status"] == "PENDING_APPROVAL"
         assert failed.json()["wms_status"] == "QUARANTINE"
+        assert failed.json()["label_unlocked"] is False
+        assert failed.json()["step_logs"][-1]["verdict"] == "FAIL"
+        pending_failures = client.get("/api/supervisor/pending", headers={"X-Role": "supervisor"}).json()
+        assert any(item["id"] == rejected_id for item in pending_failures)
+        supervisor_result = client.post(f"/api/supervisor/decide/{rejected_id}", json={"decision": "SEND_TO_REWORK"}, headers={"X-Role": "supervisor"})
+        assert supervisor_result.status_code == 200, supervisor_result.text
+        assert supervisor_result.json()["status"] == "REWORK"
         assert sent_payloads[-1][1]["defect_rate"] == 0.1
         assert sent_payloads[-1][1]["defect_count"] == 1
-        assert failed.json()["actions"][-1]["status"] == "SENT"
+        assert supervisor_result.json()["actions"][-1]["status"] == "SENT"
         duplicate_alert = client.post(f"/api/supervisor/webhook-retry/DEFECT-{suffix}", headers={"X-Role": "supervisor"})
         assert duplicate_alert.status_code == 409
         assert len(sent_payloads) == 1

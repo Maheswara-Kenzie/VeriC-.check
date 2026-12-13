@@ -37,7 +37,7 @@ Mulai sesi melalui UI atau `POST /api/inspections/start` dengan `X-Role: staff`.
 | Indikator daya | Boolean | `true` | — | `false` |
 | Kondisi fisik | Teks terstruktur | `layak`, `normal`, `tidak ada cacat` | Catatan anomali dapat menaikkan PASS jika Gemini aktif | Nilai teks lain |
 
-Kirim langkah berurutan. Input borderline mengubah sesi ke `PENDING_APPROVAL`, mengunci label, dan menahan graph sampai Supervisor memilih `APPROVED_PASS`, `SEND_TO_REWORK`, atau `REJECTED_SCRAP`. Persetujuan berlaku untuk langkah itu saja. Sesi `PASSED` membuka label `QC PASSED` dan mengubah WMS menjadi `READY_TO_SHIP`; rework/tolak tetap `QUARANTINE`.
+Kirim langkah berurutan. Input `BORDERLINE` atau `FAIL` mengubah sesi ke `PENDING_APPROVAL`, mengunci label, dan menahan graph sampai Supervisor memilih `APPROVED_PASS`, `SEND_TO_REWORK`, atau `REJECTED_SCRAP`. Persetujuan berlaku untuk langkah itu saja. Setelah `SEND_TO_REWORK`, Staf menekan **Mulai pengerjaan ulang** untuk mengulang SOP dari langkah pertama; riwayat tetap tersimpan. Sesi `PASSED` membuka label `QC PASSED` dan mengubah WMS menjadi `READY_TO_SHIP`; sesi rework yang belum lolos/tolak tetap `QUARANTINE`.
 
 Webhook memakai `VERICHECK_WEBHOOK_URL`. Payload terkirim satu kali setelah rasio batch melewati 5%. Kegagalan tercatat; Supervisor dapat mencoba ulang lewat `POST /api/supervisor/webhook-retry/{batch_number}`.
 

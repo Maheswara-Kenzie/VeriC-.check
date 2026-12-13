@@ -10,7 +10,7 @@ export default function DecisionModal({ inspection, onClose, onDecide }: Props) 
   const ticket = inspection.approvals.find(item => !item.decision)
   return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
     <section className="modal panel" role="dialog" aria-modal="true" aria-labelledby="decision-title">
-      <div className="flex items-start justify-between gap-4"><div><p className="eyebrow">Human-in-the-loop · sesi #{inspection.id}</p><h2 id="decision-title" className="section-title">Tinjau borderline</h2></div><button className="button-quiet" aria-label="Tutup dialog" onClick={onClose}>Tutup</button></div>
+      <div className="flex items-start justify-between gap-4"><div><p className="eyebrow">Human-in-the-loop · sesi #{inspection.id}</p><h2 id="decision-title" className="section-title">Tinjau hasil QC</h2></div><button className="button-quiet" aria-label="Tutup dialog" onClick={onClose}>Tutup</button></div>
       <p className="muted">{inspection.serial_number} · langkah {ticket?.step_number ?? inspection.current_step}</p>
       <div className="notice notice-amber">{ticket?.escalation_reason ?? 'Hasil membutuhkan tinjauan Supervisor.'}</div>
       <label className="field"><span>Catatan keputusan</span><textarea rows={3} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Tulis alasan keputusan untuk audit." /></label>

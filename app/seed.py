@@ -1,9 +1,11 @@
 """Idempotent starter data for local demonstrations."""
 
+from typing import Any
+
 from sqlmodel import Session, select
 
 from app.database import engine
-from app.models import Batch, ProductSOP
+from app.models import Batch, HumanApproval, InspectionSession, InspectionStepLog, ProductSOP
 
 DEMO_SOP_STEPS = [
     {"step_number": 1, "title": "Ukur tegangan keluaran", "type": "numeric", "parameter": "output_voltage_v", "unit": "V", "min": 11.4, "max": 12.6, "borderline_margin": 0.2},
@@ -23,3 +25,43 @@ def seed_data() -> None:
             session.add(Batch(batch_number="DEMO-2026-001", total_batch_units=100, defect_count=2))
             session.add(Batch(batch_number="DEMO-2026-002", total_batch_units=50, defect_count=0))
         session.commit()
+
+
+def requeue_unreviewed_failures() -> list[dict[str, Any]]:
+    """Migrate prior automatic REWORK outcomes into suspended supervisor cases."""
+    queued: list[dict[str, Any]] = []
+    with Session(engine) as session:
+        inspections = session.exec(select(InspectionSession).where(InspectionSession.status == "REWORK")).all()
+        for inspection in inspections:
+            approval = session.exec(select(HumanApproval.id).where(HumanApproval.session_id == inspection.id)).first()
+            failure = session.exec(
+                select(InspectionStepLog)
+                .where(InspectionStepLog.session_id == inspection.id, InspectionStepLog.verdict == "FAIL")
+                .order_by(InspectionStepLog.id.desc())
+            ).first()
+            if approval is not None or failure is None:
+                continue
+            inspection.status = "PENDING_APPROVAL"
+            inspection.current_step = failure.step_number
+            inspection.label_unlocked = False
+            inspection.label_payload = None
+            inspection.wms_status = "QUARANTINE"
+            session.add(inspection)
+            session.add(HumanApproval(
+                session_id=inspection.id,
+                step_number=failure.step_number,
+                escalation_reason=failure.ai_reasoning or "Hasil FAIL lama memerlukan keputusan Supervisor.",
+            ))
+            queued.append({
+                "session_id": inspection.id,
+                "thread_id": inspection.thread_id,
+                "sku_code": inspection.sku_code,
+                "batch_number": inspection.batch_number,
+                "serial_number": inspection.serial_number,
+                "current_step": failure.step_number,
+                "latest_input": failure.input_value,
+                "latest_notes": failure.inspector_notes,
+                "actions_triggered": [],
+            })
+        session.commit()
+    return queued
