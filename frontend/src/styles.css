@@ -50,4 +50,8 @@ button:disabled { cursor: wait; opacity: .55; }
 .empty-icon { display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: 999px; background: #052e2b; color: #6ee7b7; }
 .modal-backdrop { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; overflow-y: auto; background: rgb(2 6 23 / .78); padding: 1rem; }
 .modal { width: min(100%, 42rem); display: grid; gap: 1.1rem; }
+.toast { position: fixed; z-index: 30; top: 1rem; right: 1rem; display: flex; width: min( calc(100vw - 2rem), 28rem); align-items: flex-start; justify-content: space-between; gap: 1rem; border: 1px solid #047857; border-radius: .85rem; background: #062923; padding: 1rem 1.1rem; color: #d1fae5; box-shadow: 0 16px 40px rgb(0 0 0 / .4); font-size: .88rem; line-height: 1.5; }
+.toast-warning { border-color: #a16207; background: #29200a; color: #fef3c7; }
+.toast-danger { border-color: #991b1b; background: #2b1115; color: #fee2e2; }
+.toast button { flex: none; border: 0; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; }
 @media (min-width: 640px) { .panel { padding: 1.5rem; } }

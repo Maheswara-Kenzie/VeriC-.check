@@ -75,7 +75,7 @@ def _step_read(db: Session, session_id: int) -> list[dict[str, Any]]:
 
 def _approval_read(db: Session, session_id: int) -> list[dict[str, Any]]:
     approvals = db.exec(select(HumanApproval).where(HumanApproval.session_id == session_id).order_by(HumanApproval.id)).all()
-    return [{"step_number": item.step_number, "escalation_reason": item.escalation_reason,
+    return [{"id": item.id, "step_number": item.step_number, "escalation_reason": item.escalation_reason,
              "decision": item.decision, "supervisor_notes": item.supervisor_notes,
              "decided_at": item.decided_at.isoformat() if item.decided_at else None} for item in approvals]
 

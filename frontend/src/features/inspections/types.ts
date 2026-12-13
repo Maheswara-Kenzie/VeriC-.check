@@ -22,6 +22,6 @@ export type Inspection = {
   label_payload: { label: string; serial_number: string; sku_code: string } | null
   wms_status: string
   step_logs: { step_number: number; title: string; input_value: unknown; inspector_notes: string; verdict: string; ai_reasoning: string }[]
-  approvals: { step_number: number; escalation_reason: string; decision: string | null; supervisor_notes: string }[]
+  approvals: { id: number; step_number: number; escalation_reason: string; decision: string | null; supervisor_notes: string; decided_at?: string | null }[]
   actions: { tool_name: string; status: string; payload: Record<string, unknown> }[]
 }

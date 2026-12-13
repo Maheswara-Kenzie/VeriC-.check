@@ -26,6 +26,8 @@ npm run dev
 
 Buka `http://localhost:5173`. UI mengirim role `staff` atau `supervisor` lewat `X-Role`; tidak ada login.
 
+UI menyimpan sesi Staf aktif di browser dan memperbarui keputusan serta antrean setiap 1.8 detik. Supervisor mendapat toast setelah keputusan dikirim; halaman Staf menampilkan toast saat status berubah.
+
 ## Alur demo
 
 Mulai sesi melalui UI atau `POST /api/inspections/start` dengan `X-Role: staff`. Batch baru butuh `total_batch_units`. Nilai SOP seed:
