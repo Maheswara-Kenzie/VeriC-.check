@@ -13,7 +13,7 @@ export default function StartForm({ onStart }: Props) {
     try { await onStart({ sku_code: 'ELC-PSU-12V', batch_number: batch, serial_number: serial, total_batch_units: units }) }
     finally { setBusy(false) }
   }
-  return <form onSubmit={submit} className="panel space-y-5">
+  return <form onSubmit={submit} className="panel panel-soft space-y-5">
     <div><p className="eyebrow">Sesi baru</p><h2 className="section-title">Mulai inspeksi</h2></div>
     <label className="field"><span>SKU produk</span><input value="ELC-PSU-12V" readOnly /></label>
     <div className="grid gap-4 sm:grid-cols-2">

@@ -110,6 +110,6 @@ export default function InspectorPanel() {
       <ReasoningTrace inspection={inspection} />
     </>}
     {error && <div role="alert" className="notice notice-red">{error}</div>}
-    {!inspection && steps.length > 0 && <section className="panel"><p className="eyebrow">SOP aktif · ELC-PSU-12V</p><h2 className="section-title mb-4">Urutan pemeriksaan</h2><ol className="grid gap-2 sm:grid-cols-2">{steps.map(step => <li key={step.step_number} className="sop-item"><span>{step.step_number.toString().padStart(2, '0')}</span>{step.title}</li>)}</ol></section>}
+    {!inspection && steps.length > 0 && <section className="panel panel-soft"><p className="eyebrow">SOP aktif · ELC-PSU-12V</p><h2 className="section-title mb-4">Urutan pemeriksaan</h2><ol className="grid gap-2 sm:grid-cols-2">{steps.map(step => <li key={step.step_number} className="sop-item"><span>{step.step_number.toString().padStart(2, '0')}</span>{step.title}</li>)}</ol></section>}
   </div>
 }
