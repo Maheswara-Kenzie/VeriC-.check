@@ -95,6 +95,14 @@ def test_sequential_pass_and_native_hitl_resume(monkeypatch: pytest.MonkeyPatch)
                 assert reopened.json()["status"] == "PASSED"
                 assert reopened.json()["label_unlocked"] is True
                 assert any(action["tool_name"] == "start_rework_inspection" for action in reopened.json()["actions"])
+                analytics = client.get(f"/api/analytics?batch_number=DECISION-{case_suffix}&batch_state=ACTIVE", headers={"X-Role": "supervisor"})
+                assert analytics.status_code == 200, analytics.text
+                assert analytics.json()["metrics"]["first_pass_rate"] == 0.0
+                assert analytics.json()["metrics"]["rework_recovered"] == 1
+                report = client.get(f"/api/reports/inspections?q=DECISION-SN-{case_suffix}&verdict=PASSED", headers={"X-Role": "supervisor"})
+                assert report.status_code == 200, report.text
+                assert [item["serial_number"] for item in report.json()["items"]] == [f"DECISION-SN-{case_suffix}"]
+                assert client.get("/api/analytics", headers={"X-Role": "staff"}).status_code == 403
 
         rejected = client.post("/api/inspections/start", json={"batch_number": f"DEFECT-{suffix}", "serial_number": f"DEFECT-SN-{suffix}", "total_batch_units": 10}, headers={"X-Role": "staff"})
         rejected_id = rejected.json()["id"]

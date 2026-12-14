@@ -1,26 +1,49 @@
 import { useState } from 'react'
 import InspectorPanel from './features/inspections/components/InspectorPanel'
 import SupervisorPanel from './features/supervisor/components/SupervisorPanel'
+import AnalyticsPanel from './features/analytics/components/AnalyticsPanel'
+import ReportsPanel from './features/reports/components/ReportsPanel'
 
-type View = 'staff' | 'supervisor'
+type View = 'staff' | 'supervisor' | 'analytics' | 'reports'
+
+const navigation: { id: View; label: string; icon: string }[] = [
+  { id: 'staff', label: 'Staf QC', icon: 'fact_check' },
+  { id: 'supervisor', label: 'Supervisor', icon: 'verified_user' },
+  { id: 'analytics', label: 'Analitik', icon: 'bar_chart' },
+  { id: 'reports', label: 'Riwayat & Laporan', icon: 'history' },
+]
+
+const headings: Record<View, { eyebrow: string; title: string; description: string }> = {
+  staff: { eyebrow: 'INSPEKSI TERSTRUKTUR', title: 'Inspeksi Produk', description: 'Ikuti setiap langkah SOP secara berurutan. Hasil ukur dan catatan tersimpan sebagai jejak audit.' },
+  supervisor: { eyebrow: 'TINJAUAN KEPUTUSAN', title: 'Antrean Supervisor', description: 'Tinjau hasil pemeriksaan yang tertahan, lalu berikan keputusan dengan catatan audit.' },
+  analytics: { eyebrow: 'KONTROL KUALITAS', title: 'Analisis QC', description: 'Pantau hasil inspeksi, titik eskalasi, dan progres batch dari data tersimpan.' },
+  reports: { eyebrow: 'JEJAK AUDIT', title: 'Riwayat & Laporan', description: 'Cari hasil inspeksi, status WMS, dan keputusan Supervisor per unit.' },
+}
 
 export default function App() {
   const [view, setView] = useState<View>('staff')
-  return <main className="min-h-screen bg-white text-neutral-800">
-    <header className="border-b border-neutral-200 bg-white/95">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 lg:px-8">
-        <a href="#home" className="flex items-center gap-3" aria-label="VeriC-.check beranda"><span className="brand-mark">V</span><span><strong className="block text-base tracking-tight">VeriC-.check</strong><small className="text-neutral-500">QC WORKSPACE</small></span></a>
-        <nav className="flex rounded-xl border border-neutral-200 bg-neutral-100 p-1" aria-label="Pilih ruang kerja">
-          <button onClick={() => setView('staff')} aria-pressed={view === 'staff'} className={`nav-tab ${view === 'staff' ? 'nav-tab-active' : ''}`}>Staf QC</button>
-          <button onClick={() => setView('supervisor')} aria-pressed={view === 'supervisor'} className={`nav-tab ${view === 'supervisor' ? 'nav-tab-active' : ''}`}>Supervisor</button>
+  const heading = headings[view]
+  return <div className="app-shell">
+    <header className="app-header">
+      <div className="header-inner">
+        <button className="brand-lockup" onClick={() => setView('staff')} aria-label="Buka ruang Staf QC"><span className="brand-mark">V</span><span><strong>VeriC-.check</strong><small>QC WORKSPACE</small></span></button>
+        <nav className="desktop-nav" aria-label="Ruang kerja">
+          {navigation.map(item => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={`nav-tab ${view === item.id ? 'nav-tab-active' : ''}`} onClick={() => setView(item.id)}>{item.label}</button>)}
         </nav>
       </div>
     </header>
-    <section className="mx-auto max-w-7xl px-5 py-8 lg:px-8 lg:py-12">
-      <div className="mb-8 max-w-2xl"><p className="eyebrow">{view === 'staff' ? 'INSPEKSI TERSTRUKTUR' : 'TINJAUAN KEPUTUSAN'}</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-900 sm:text-4xl">{view === 'staff' ? 'Pastikan setiap unit mengikuti SOP.' : 'Keputusan QC dengan konteks lengkap.'}</h1>
-      <p className="mt-3 leading-7 text-neutral-600">{view === 'staff' ? 'Kirim hasil ukur dan kondisi tekstual sesuai urutan. Label terbuka setelah semua langkah lolos.' : 'Periksa reasoning, hasil ukur, dan catatan sebelum graph dilanjutkan.'}</p></div>
-      {view === 'staff' ? <InspectorPanel /> : <SupervisorPanel />}
-      <footer className="mt-10 flex flex-wrap justify-between gap-2 border-t border-neutral-200 pt-5 text-xs text-neutral-500"><span>VeriC-.check · prototipe QC</span><span>Inspeksi berbasis teks, boolean, dan angka</span></footer>
-    </section>
-  </main>
+    <main className="app-main" id="main-content">
+      <div className="page-heading"><p className="eyebrow">{heading.eyebrow}</p><h1>{heading.title}</h1><p>{heading.description}</p></div>
+      {view === 'staff' && <InspectorPanel onOpenReports={() => setView('reports')} />}
+      {view === 'supervisor' && <SupervisorPanel />}
+      {view === 'analytics' && <AnalyticsPanel />}
+      {view === 'reports' && <ReportsPanel />}
+      <footer className="app-footer"><span>VeriC-.check · prototipe QC</span><span>Inspeksi berbasis teks, boolean, dan angka</span></footer>
+    </main>
+    <nav className="mobile-nav" aria-label="Navigasi utama">
+      {navigation.map(item => <button key={item.id} aria-current={view === item.id ? 'page' : undefined} className={`mobile-nav-item ${view === item.id ? 'mobile-nav-active' : ''}`} onClick={() => setView(item.id)}>
+        <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span><span>{item.label}</span>
+      </button>)}
+    </nav>
+  </div>
 }

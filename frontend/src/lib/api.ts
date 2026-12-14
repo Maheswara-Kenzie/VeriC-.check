@@ -8,10 +8,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, role?: Role, init: RequestInit = {}): Promise<T> {
+export async function api<T>(path: string, role: Role = 'staff', init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Content-Type', 'application/json')
-  if (role) headers.set('X-Role', role)
+  headers.set('X-Role', role)
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
